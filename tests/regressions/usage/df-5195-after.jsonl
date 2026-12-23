@@ -1,0 +1,3 @@
+{"schema_version": "kleene.v1", "record_type": "meta", "data": {"framework": "langgraph", "mounted_stages": ["model_physical", "tool_raw", "tool_visible"]}}
+{"schema_version": "kleene.v1", "record_type": "model_physical", "data": {"run_id": "mindie", "caller": "agent", "logical_call": 1, "attempt": 1, "messages": [{"index": 0, "role": "human", "content_sha256": "6905c2f4f6e79bb774045777935eb305f133652a34f4d06fd63bd85cdd1cde99", "tool_calls": [], "tool_call_id": null, "tool_name": null, "source_sha256": null, "transforms": [], "is_interrupted_placeholder": false}], "visible_count": 0}}
+{"schema_version": "kleene.v1", "record_type": "token_usage", "data": {"request_index": 1, "input_tokens": 100, "output_tokens": 20, "cache_read_tokens": null}}

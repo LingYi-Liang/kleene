@@ -1,0 +1,16 @@
+include docs/QUICKSTART.zh-CN.md
+include docs/WORKFLOWS.md
+include docs/INTEGRATION.md
+include tests/regressions/README.md
+include tests/regressions/record_adk.py
+include tests/regressions/record_deepagents.py
+include tests/regressions/record_boundaries.py
+include tests/regressions/record_deerflow.py
+include tests/regressions/record_usage.py
+include tests/regressions/sdk/*.jsonl
+include tests/regressions/usage/*.jsonl
+include tests/regressions/tasks/*.jsonl
+include tests/regressions/continuity/*.jsonl
+include tests/regressions/df-*.jsonl
+include tests/regressions/adk-*.jsonl
+include tests/regressions/langgraph-*.jsonl

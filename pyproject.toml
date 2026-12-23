@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "kleene"
-version = "0.1.0"
-description = "Three-valued runtime verifier (PASS / FAIL / UNKNOWN) for AI agent tool calls and context consistency"
+version = "0.2.0"
+description = "Verify AI agent tool results and diagnose the first inconsistent model request"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -28,6 +28,8 @@ langgraph = [
 dev = [
     "pytest>=9,<10",
     "ruff>=0.14,<1",
+    "opentelemetry-sdk>=1.45,<2",
+    "opentelemetry-exporter-otlp-proto-common>=1.45,<2",
 ]
 
 [tool.setuptools.packages.find]
