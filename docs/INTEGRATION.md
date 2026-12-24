@@ -79,6 +79,7 @@ Call `observer.record_outcome("completed")` only once a root execution has actua
 - `internal` covers the child's observed calls, including any explicitly attached descendant evidence.
 - `handoff` compares the terminal observation to the parent's return for the same execution. `check` distinguishes a result from status-only verification.
 - `CHILD_AMBIGUOUS` leaves ownership unresolved. Never guess by choosing the nearest sibling, the first matching ID or an identical answer.
+- A trace can contain 32 levels of delegation below the root. At the next level, the recorder marks `SUBAGENT_UNSUPPORTED` in the last recorded task. The worker can still run and finish independently. The original trace stays readable and reports incomplete coverage.
 - Request indices are local to each execution. Within a branch, inspect the first confirmed discrepancy. Concurrent branches have no implied global time order.
 - Direct child usage comes from one source per task. Totals can overlap across nested layers. Never add every level of a tree to estimate billing.
 

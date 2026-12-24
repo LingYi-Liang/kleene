@@ -12,6 +12,7 @@ from typing import Any, Self
 from kleene.boundaries import Checkpoint, Compaction, Effect
 from kleene.hashing import canonical_json_sha256, content_sha256
 from kleene.schema import (
+    MAX_TASK_DEPTH,
     ChildTask,
     CoverageGap,
     EvidenceBundle,
@@ -48,7 +49,8 @@ def tool_message(call_id: str, content: Any, *, name: str | None = None, status:
 class TaskObserver:
     """Common parent/child lifecycle for explicit and LangGraph observers."""
 
-    _binding: tuple[TaskObserver, int, ChildTask] | None = None
+    _binding: tuple[TaskObserver, int | None, ChildTask] | None = None
+    _depth: int = 0
 
     def record_outcome(self, status: str) -> None:
         """Supply the root's observed terminal outcome, independently of the handoff verdict."""
@@ -83,6 +85,15 @@ class TaskObserver:
     def _attach(self, child: Self, task_id: str, call_id: str, exec_seq: int | None, agent: str | None) -> Self:
         with self._lock:
             branch = ChildTask(task_id, call_id, self.run_id, self.caller, agent, exec_seq, child.bundle)
+            if self._depth >= MAX_TASK_DEPTH:
+                # A child_start here would make the entire trace unreadable.
+                # Keep the worker usable independently, without an index in this tree.
+                gap = CoverageGap("SUBAGENT_UNSUPPORTED", "Task exceeds the trace depth limit.")
+                self.bundle.coverage_gaps.append(gap)
+                self._emit(lambda s: s.write_coverage_gap(gap))
+                child._binding = (self, None, branch)
+                return child
+            child._depth = self._depth + 1
             self.bundle.children.append(branch)
             index = len(self.bundle.children)
             child._binding = (self, index, branch)
@@ -103,7 +114,8 @@ class TaskObserver:
         owner, index, branch = self._binding
         with self._lock:
             branch.finish(status, content_sha256(output) if output is not None else None)
-            owner._emit(lambda s: s.write_child_stop(index, branch))
+            if index is not None:
+                owner._emit(lambda s: s.write_child_stop(index, branch))
 
     def _receipt(self, seq: int, call_id: str, status: str, output: Any) -> None:
         record = TaskReturn(

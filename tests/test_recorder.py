@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 import kleene as k
+from kleene.schema import MAX_TASK_DEPTH
 
 
 @pytest.mark.parametrize("mode,verdict", [("normal", "PASS"), ("strict", "FAIL"), ("unspecified", "UNKNOWN")])
@@ -80,6 +81,66 @@ def test_unfinished_tool_cannot_pass():
     rec.begin("first", "slow", {})
     rec.request([k.ObservedMessage(0, "human", k.content_sha256("work"))])
     assert rec.verify().verdict == "UNKNOWN"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("overflow", [False, True])
+def test_delegation_depth_preserves_the_last_replayable_task(tmp_path, stream, overflow):
+    path = tmp_path / "tasks.jsonl"
+    root = parent = k.Recorder("team", trace_path=path if stream else None)
+    chain = []
+    for i in range(MAX_TASK_DEPTH + int(overflow)):
+        seq = parent.begin("shared", "delegate", {})
+        child = parent.delegate(f"agent-{i}", call_id="shared", exec_seq=seq)
+        chain.append((parent, seq, child))
+        parent = child
+    parent.request([k.ObservedMessage(0, "human", k.content_sha256("work"))])
+    for parent, seq, child in reversed(chain):
+        child.finish("completed", output="ok")
+        parent.raw(seq, "ok")
+        parent.received(seq, "completed", output="ok")
+        parent.visible(seq, "ok")
+        parent.request([k.assistant([("shared", "delegate", {})]), k.tool_message("shared", "ok")])
+    if not stream:
+        k.write_jsonl(root.bundle, path)
+    assert k.read_jsonl(path) == root.bundle
+    assert len(list(root.bundle.walk())) == MAX_TASK_DEPTH + 1
+    assert root.verify().verdict == ("UNKNOWN" if overflow else "PASS")
+
+
+def test_deep_langgraph_delegation_keeps_tool_results_and_reports_incomplete_coverage(tmp_path):
+    from types import SimpleNamespace
+
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    from kleene.adapters.langgraph import LangGraphKleene
+
+    root = LangGraphKleene(trace_path=tmp_path / "graph.jsonl")
+    call = dict(id="job", name="delegate", args={})
+    completed = []
+
+    def visit(parent, depth):
+        if depth == 0:
+            parent.observe_model_messages([HumanMessage("work")])
+            return
+
+        def run(request):
+            worker = parent.delegate(f"agent-{depth}")
+            visit(worker, depth - 1)
+            worker.finish("completed", output="done")
+            completed.append(depth)
+            return ToolMessage(content="done", tool_call_id=request.tool_call["id"], name="delegate")
+
+        result = parent.make_wrap_tool_call()(SimpleNamespace(tool_call=call), run)
+        assert result.content == "done"
+        parent.observe_model_messages([AIMessage("", tool_calls=[call]), result])
+
+    visit(root, MAX_TASK_DEPTH + 1)
+    assert completed == list(range(1, MAX_TASK_DEPTH + 2))
+    assert k.read_jsonl(root.trace_path) == root.bundle
+    assert root.verify().verdict == "UNKNOWN"
+    assert "SUBAGENT_UNSUPPORTED" in {f.code for f in root.verify().findings}
+    assert k.doctor(root.bundle)["coverage"]["children"] == "partial"
 
 
 @pytest.mark.parametrize("bad", [False, True])
