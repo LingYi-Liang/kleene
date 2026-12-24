@@ -237,6 +237,17 @@ def test_branch_records_removed_cannot_produce_a_green_parent():
     assert verify(p).verdict == "UNKNOWN"
 
 
+def test_unowned_branch_limits_child_coverage_without_masking_a_proven_swap():
+    p = delegated()
+    assert k.doctor(p)["coverage"]["children"] == "observed"
+    p.coverage_gaps.append(k.CoverageGap("SUBAGENT_UNSUPPORTED", "Unowned branch"))
+    check = k.doctor(p, require=["children", "handoff"])
+    assert check["verdict"] == "UNKNOWN"
+    assert check["missing"] == ["children", "handoff"]
+    p.returns[0] = replace(p.returns[0], result_sha256=p.returns[1].result_sha256)
+    assert k.doctor(p, require=["children"])["verdict"] == "FAIL"
+
+
 def test_never_join_a_child_to_the_wrong_physical_occurrence():
     p = delegated()
     p.children[0].exec_seq = 2

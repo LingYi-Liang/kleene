@@ -60,7 +60,7 @@ def coverage(bundle: EvidenceBundle, report: VerificationReport) -> dict[str, st
             children or returns,
             children
             and all(c.status and c.evidence.model_physical for c in children)
-            and "CHILD_UNOBSERVED" not in gaps,
+            and not (gaps & {"CHILD_UNOBSERVED", "SUBAGENT_UNSUPPORTED"}),
         ),
         "handoff": state(
             children or returns,
